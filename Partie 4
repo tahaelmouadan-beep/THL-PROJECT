@@ -1,0 +1,146 @@
+// Minimisation
+Automates* minimiserAutomate(Automates *A){
+
+    Automates *D = determiniserAutomate(A);
+
+    int n = D->nbEtat;
+    int groupe[MAX_ETATS];
+
+    for(int i=0;i<n;i++){
+        groupe[i] = D->etat[i].iSfinal ? 1 : 0;
+    }
+
+    bool change;
+
+    do{
+        change = false;
+
+        for(int i=0;i<n;i++){
+            for(int j=i+1;j<n;j++){
+
+                if(groupe[i] == groupe[j]){
+
+                    for(int a=0;a<D->nbAlphabet;a++){
+
+                        char sym = D->alphabet[a];
+                        if(sym == EPSILON) continue;
+
+                        int next_i = -1, next_j = -1;
+
+                        for(int t=0;t<D->nbTransition;t++){
+
+                            if(D->transition[t].EtatPrecedent.numeroEtat == i
+                               && D->transition[t].Symbole == sym)
+                                next_i = D->transition[t].EtatSuivant.numeroEtat;
+
+                            if(D->transition[t].EtatPrecedent.numeroEtat == j
+                               && D->transition[t].Symbole == sym)
+                                next_j = D->transition[t].EtatSuivant.numeroEtat;
+                        }
+
+                        if(next_i != -1 && next_j != -1){
+                            if(groupe[next_i] != groupe[next_j]){
+                                groupe[j] = groupe[i] + 1;
+                                change = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    }while(change);
+
+    Automates *M = creerAutomate();
+    int map[MAX_ETATS];
+
+    for(int i=0;i<n;i++){
+        bool existe = false;
+
+        for(int j=0;j<i;j++){
+            if(groupe[i] == groupe[j]){
+                map[i] = map[j];
+                existe = true;
+                break;
+            }
+        }
+
+        if(!existe){
+            Etats e;
+            e.numeroEtat = M->nbEtat;
+            e.iSinitial = D->etat[i].iSinitial;
+            e.iSfinal = D->etat[i].iSfinal;
+
+            ajouterEtat(M,e);
+            map[i] = e.numeroEtat;
+        }
+    }
+
+    for(int i=0;i<D->nbTransition;i++){
+        Transitions t;
+
+        int from = D->transition[i].EtatPrecedent.numeroEtat;
+        int to = D->transition[i].EtatSuivant.numeroEtat;
+
+        t.EtatPrecedent = M->etat[map[from]];
+        t.EtatSuivant = M->etat[map[to]];
+        t.Symbole = D->transition[i].Symbole;
+
+        ajouterTransition(M,t);
+    }
+
+    for(int i=0;i<D->nbAlphabet;i++){
+        ajouterSymboleAlphabet(M,D->alphabet[i]);
+    }
+
+    return M;
+}
+
+// Generation du fichier Dot
+
+void genererDotNom(Automates *a, char *nom){
+
+    FILE *f = fopen(nom,"w");
+
+    fprintf(f,"digraph automate {\n");
+    fprintf(f,"rankdir=LR;\n");
+
+    fprintf(f,"node [shape = point]; start;\n");
+
+    for(int i=0;i<a->nbEtat;i++){
+        if(a->etat[i].iSinitial)
+            fprintf(f,"start->%d;\n",i);
+    }
+
+    fprintf(f,"node [shape = doublecircle];");
+    for(int i=0;i<a->nbEtat;i++){
+        if(a->etat[i].iSfinal)
+            fprintf(f,"%d ",i);
+    }
+    fprintf(f,";\n");
+
+    fprintf(f,"node [shape = circle];\n");
+
+    for(int i=0;i<a->nbTransition;i++){
+        fprintf(f,"%d->%d[label=\"%c\"];\n",
+            a->transition[i].EtatPrecedent.numeroEtat,
+            a->transition[i].EtatSuivant.numeroEtat,
+            a->transition[i].Symbole);
+    }
+
+    fprintf(f,"}\n");
+    fclose(f);
+
+    printf("Fichier %s genere.\n",nom);
+}
+
+void genererTroisAutomates(Automates *A){
+
+    genererDotNom(A,"initial.dot");
+
+    Automates *D = determiniserAutomate(A);
+    genererDotNom(D,"deterministe.dot");
+
+    Automates *M = minimiserAutomate(A);
+    genererDotNom(M,"minimal.dot");
+}
