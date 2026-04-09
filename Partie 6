@@ -1,0 +1,68 @@
+void genererThompsonEtCanonique(char *regex){
+    printf("\n=== Automate de Thompson (NFA) ===\n");
+    Automates *thompson = regexToAutomate(regex);
+    if(thompson == NULL){
+        printf("Erreur: expression reguliere invalide\n");
+        return;
+    }
+    printf("Nombre d'etats        : %d\n", thompson->nbEtat);
+    printf("Nombre de transitions : %d\n", thompson->nbTransition);
+    printf("Etats:\n");
+    AfficherEtats(thompson);
+    printf("Etats initiaux:\n");
+    AfficherEtatInitial(thompson);
+    printf("Etats finaux:\n");
+    AfficherEtatFinal(thompson);
+    printf("Transitions:\n");
+    AfficherTransition(thompson);
+    genererDotNomme(thompson, "automate_thompson.dot");
+    printf("-> Fichier automate_thompson.dot genere\n");
+
+    printf("\n=== Automate Canonique (DFA) ===\n");
+
+    
+    Automates *canonique = determiniserAutomate(thompson);
+    supprimerEtatsNonAccessibles(canonique);
+    printf("Nombre d'etats        : %d\n", canonique->nbEtat);
+    printf("Nombre de transitions : %d\n", canonique->nbTransition);
+    printf("Etats:\n");
+    AfficherEtats(canonique);
+    printf("Etats initiaux:\n");
+    AfficherEtatInitial(canonique);
+    printf("Etats finaux:\n");
+    AfficherEtatFinal(canonique);
+    printf("Transitions:\n");
+    AfficherTransition(canonique);
+
+    genererDotNomme(canonique, "automate_canonique.dot");
+    printf("-> Fichier automate_canonique.dot genere\n");
+
+    libererAutomate(thompson);
+    libererAutomate(canonique);
+}
+void lirereg(){
+    char nomFichier[100];
+    char regex[100];
+
+    printf("Donner le nom du fichier contenant l'expression reguliere : ");
+    scanf("%s", nomFichier);
+
+    FILE *f = fopen(nomFichier, "r");
+    if(f == NULL){
+        perror("Erreur ouverture fichier");
+        return;
+    }
+
+    if(fgets(regex, sizeof(regex), f) == NULL){
+        printf("Erreur: fichier vide\n");
+        fclose(f);
+        return;
+    }
+    fclose(f);
+
+    regex[strcspn(regex, "\n\r")] = '\0';
+
+    printf("Expression reguliere lue : %s\n", regex);
+
+    genererThompsonEtCanonique(regex);
+}
